@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>点呼君</title>
+<meta name="description" content="屋外活動の人数確認アプリ。動くたびに数える。合わなければ止める。無料・登録不要。">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="点呼君">
+<style>
+:root{
+  --navy:#1b3350; --navy2:#24466e; --ink:#13202e; --paper:#eef2f6; --card:#fff;
+  --line:#d6dee7; --muted:#64727f; --accent:#2b6fdc; --accent-d:#1f58b8;
+  --ok:#1b8a4c; --okbg:#e5f6ec; --ng:#d12626; --shadow:0 2px 10px rgba(20,40,70,.07);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{margin:0;}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Noto Sans JP",system-ui,sans-serif;
+  background:var(--paper);color:var(--ink);line-height:1.5;
+  -webkit-text-size-adjust:100%;
+  padding-bottom:calc(16px + env(safe-area-inset-bottom));
+}
+.wrap{max-width:540px;margin:0 auto;padding:0 14px;}
+/* App bar */
+.bar{
+  position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 10px;
+  display:flex;align-items:center;gap:10px;
+}
+.bar .logo{width:30px;height:30px;flex:none;}
+.bar h1{font-size:19px;margin:0;font-weight:800;letter-spacing:.02em;}
+.bar .sub{font-size:11px;opacity:.8;margin-left:2px;font-weight:500;}
+.bar .spacer{flex:1;}
+.bar button{background:rgba(255,255,255,.14);color:#fff;border:none;border-radius:9px;
+  font-size:13px;font-weight:700;padding:8px 11px;cursor:pointer;}
+/* cards */
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px;box-shadow:var(--shadow);}
+.lbl{font-size:12.5px;color:var(--muted);font-weight:700;letter-spacing:.02em;}
+.setrow{display:flex;gap:10px;margin-top:9px;}
+.setrow .f{flex:1;}
+input[type=text],input[type=number]{
+  width:100%;font-size:17px;padding:11px 12px;border:1.5px solid var(--line);border-radius:11px;color:var(--ink);background:#fff;font-weight:600;
+}
+input[type=number]{text-align:center;font-size:22px;font-weight:800;}
+select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font-weight:600;}
+/* counter */
+.counter{margin-top:12px;text-align:center;}
+.countbox{
+  background:linear-gradient(180deg,#fbfdff,#eef4fb);border:2px solid #dbe6f4;border-radius:18px;
+  padding:14px 10px 18px;cursor:pointer;user-select:none;
+}
+.countbox .n{font-size:92px;line-height:.95;font-weight:900;color:var(--navy);font-variant-numeric:tabular-nums;}
+.countbox .c{font-size:13px;color:var(--muted);font-weight:700;margin-top:2px;}
+.countbox .tap{font-size:12px;color:var(--accent);font-weight:700;margin-top:8px;}
+.plus{width:100%;border:none;border-radius:15px;background:var(--accent);color:#fff;font-size:27px;font-weight:900;padding:22px;margin-top:11px;cursor:pointer;box-shadow:0 4px 0 var(--accent-d);}
+.plus:active{transform:translateY(3px);box-shadow:none;}
+.mini{display:flex;gap:10px;margin-top:11px;}
+.mini button{flex:1;border:1.6px solid var(--line);background:#fff;color:var(--ink);font-size:16px;font-weight:800;padding:14px;border-radius:12px;cursor:pointer;}
+.confirm{width:100%;border:none;border-radius:15px;background:var(--navy);color:#fff;font-size:21px;font-weight:900;padding:18px;margin-top:12px;cursor:pointer;}
+.chips{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.chips button{display:flex;align-items:center;justify-content:center;gap:7px;background:#fff;border:1.6px solid var(--line);border-radius:13px;padding:14px;font-size:15px;font-weight:800;color:var(--navy);cursor:pointer;box-shadow:var(--shadow);}
+.chips button svg{width:19px;height:19px;flex:none;}
+.hint{font-size:12px;color:var(--muted);margin:10px 4px 0;text-align:center;line-height:1.6;}
+/* toast */
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));
+  background:var(--ok);color:#fff;font-weight:800;font-size:16px;padding:14px 24px;border-radius:999px;z-index:60;display:none;box-shadow:0 6px 20px rgba(0,0,0,.2);}
+.toast.show{display:block;animation:pop .25s ease;}
+@keyframes pop{from{transform:translateX(-50%) scale(.9);opacity:0;}to{transform:translateX(-50%) scale(1);opacity:1;}}
+/* overlay alert */
+.overlay{position:fixed;inset:0;background:var(--ng);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:26px;z-index:80;}
+.overlay.show{display:flex;animation:flash .7s steps(1,end) infinite;}
+@keyframes flash{50%{background:#a81b1b;}}
+.overlay .big{font-size:76px;font-weight:900;line-height:1;}
+.overlay h2{font-size:30px;margin:12px 0 4px;}
+.overlay .diff{font-size:21px;font-weight:800;background:rgba(255,255,255,.18);padding:9px 18px;border-radius:12px;margin:10px 0;}
+.overlay p{font-size:18px;max-width:360px;margin:6px 0;line-height:1.6;}
+.overlay b{font-weight:900;}
+.overlay button{margin-top:22px;background:#fff;color:var(--ng);border:none;border-radius:13px;font-size:20px;font-weight:900;padding:16px 30px;cursor:pointer;}
+/* sheet */
+.sheet-bg{position:fixed;inset:0;background:rgba(10,20,35,.5);display:none;z-index:90;}
+.sheet-bg.show{display:block;}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:91;background:var(--paper);border-radius:20px 20px 0 0;
+  max-width:540px;margin:0 auto;max-height:86vh;overflow:auto;transform:translateY(100%);transition:transform .25s ease;
+  padding:8px 16px calc(24px + env(safe-area-inset-bottom));}
+.sheet.show{transform:translateY(0);}
+.grab{width:42px;height:5px;background:#c3cdd8;border-radius:3px;margin:8px auto 4px;}
+.sheet h3{font-size:18px;margin:6px 2px 2px;color:var(--navy);}
+.sheet .close{position:absolute;right:14px;top:12px;background:none;border:none;font-size:22px;color:var(--muted);cursor:pointer;}
+.log{list-style:none;padding:0;margin:10px 0 0;}
+.log li{display:flex;align-items:center;gap:8px;background:#fff;border:1px solid var(--line);border-radius:11px;padding:10px 12px;margin-bottom:8px;font-size:14px;}
+.tag{font-weight:900;font-size:12px;padding:3px 9px;border-radius:999px;white-space:nowrap;}
+.tag.ok{background:var(--okbg);color:var(--ok);}.tag.ng{background:#fde7e7;color:var(--ng);}
+.log .nums{font-variant-numeric:tabular-nums;font-weight:800;}
+.log .t{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums;}
+.act{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px;}
+.act button{background:#fff;border:1.6px solid var(--line);border-radius:12px;padding:14px;font-size:15px;font-weight:800;color:var(--navy);cursor:pointer;display:flex;align-items:center;justify-content:center;gap:7px;}
+.act button svg{width:18px;height:18px;}
+.act .wide{grid-column:1 / -1;background:var(--accent);color:#fff;border:none;}
+#qr{display:flex;justify-content:center;padding:16px;background:#fff;border-radius:14px;border:1px solid var(--line);margin-top:10px;}
+#qr img,#qr canvas{width:200px !important;height:200px !important;}
+.note{font-size:13px;color:var(--muted);line-height:1.7;margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;}
+.note b{color:var(--ink);}
+.kbd{display:inline-block;background:var(--paper);border:1px solid var(--line);border-radius:6px;padding:1px 7px;font-weight:800;font-size:12px;}
+/* print sheet */
+.printonly{display:none;}
+@media print{
+  body{background:#fff;}
+  .bar,.card,.toast,.sheet,.sheet-bg,.overlay{display:none !important;}
+  .printonly{display:block;padding:0;}
+  .psheet{border:2px solid #000;border-radius:0;}
+  .ptitle{font-size:22px;font-weight:900;}
+  table{width:100%;border-collapse:collapse;margin-top:8px;}
+  th,td{border:1px solid #000;padding:8px;font-size:13px;}
+  th{background:#eee;}
+  .prule{border:1.5px solid #000;padding:10px;margin-top:10px;font-size:13px;line-height:1.7;}
+}
+</style>
+</head>
+<body>
+<div class="bar">
+  <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><rect width="48" height="48" rx="11" fill="#2b6fdc"/><circle cx="24" cy="21" r="11" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M18.5 21.2l4 4 7-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><text x="24" y="43" font-size="11" font-weight="900" fill="#fff" text-anchor="middle" font-family="sans-serif">点呼</text></svg>
+  <div>
+    <h1>点呼君</h1>
+    <div class="sub">屋外活動の人数確認</div>
+  </div>
+  <div class="spacer"></div>
+  <button onclick="openSheet('logSheet')">記録</button>
+  <button onclick="openSheet('shareSheet')">共有</button>
+</div>
+
+<div class="wrap">
+  <div class="card">
+    <div class="setrow">
+      <div class="f">
+        <div class="lbl">班名（任意）</div>
+        <input id="team" type="text" placeholder="例：もも組A" style="margin-top:7px">
+      </div>
+      <div class="f" style="max-width:150px">
+        <div class="lbl">名簿の人数</div>
+        <input id="expected" type="number" min="0" inputmode="numeric" placeholder="―" style="margin-top:7px">
+      </div>
+    </div>
+    <div style="margin-top:11px">
+      <div class="lbl">いまの場面</div>
+      <select id="scene" style="margin-top:7px">
+        <option>出発前（宿舎）</option><option>活動場所に到着</option><option>活動の開始前</option>
+        <option>活動の終了・集合</option><option>移動の前</option><option>移動の途中</option>
+        <option>宿舎に到着</option><option>その他</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="counter">
+    <div class="countbox" id="countbox">
+      <div class="n" id="count">0</div>
+      <div class="c">いま数えた人数</div>
+      <div class="tap">▲ ここをタップでも ＋1人</div>
+    </div>
+    <button class="plus" id="plus">＋ 1人 数える</button>
+    <div class="mini">
+      <button id="minus">− 1</button>
+      <button id="reset">0に戻す</button>
+    </div>
+    <button class="confirm" id="confirm">数え終わった → 確認する</button>
+  </div>
+
+  <div class="chips">
+    <button onclick="openSheet('logSheet')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M3 6h.01M3 12h.01M3 18h.01" stroke-linecap="round"/></svg>記録を見る</button>
+    <button onclick="shareRecord()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" stroke-linecap="round" stroke-linejoin="round"/></svg>記録を共有</button>
+    <button onclick="window.print()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a2 2 0 01-2-2v-4a2 2 0 012-2h16a2 2 0 012 2v4a2 2 0 01-2 2h-2M6 14h12v7H6z" stroke-linecap="round" stroke-linejoin="round"/></svg>紙に印刷</button>
+    <button onclick="openSheet('giveSheet')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3m4 0v4m-7 0h3" stroke-linecap="round"/></svg>配る(QR)</button>
+  </div>
+
+  <div class="hint">
+    子どもに触れるたびに「＋1人」。全員数えたら「確認する」。<br>
+    合わなければ画面が赤くなります。
+  </div>
+</div>
+
+<!-- toast -->
+<div class="toast" id="toast">✓ 一致しました（記録しました）</div>
+
+<!-- red alert -->
+<div class="overlay" id="overlay">
+  <div class="big">✕</div>
+  <h2>人数が合いません</h2>
+  <div class="diff" id="diff"></div>
+  <p><b>全員その場で止めて、すぐに再点呼。</b></p>
+  <p>合わなければ、探しながら<b>同時に通報（119／110）。</b>自分たちだけで探す時間を作らない。</p>
+  <button id="again">再点呼する</button>
+</div>
+
+<!-- sheets -->
+<div class="sheet-bg" id="sheetbg" onclick="closeSheets()"></div>
+
+<div class="sheet" id="logSheet">
+  <div class="grab"></div><button class="close" onclick="closeSheets()">✕</button>
+  <h3>記録（この端末）</h3>
+  <ul class="log" id="log"></ul>
+  <div class="act">
+    <button onclick="shareRecord()"><svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" stroke-linecap="round" stroke-linejoin="round"/></svg>共有</button>
+    <button onclick="copyRecord()">コピー</button>
+    <button onclick="downloadCSV()">CSV保存</button>
+    <button onclick="window.print()">印刷</button>
+    <button class="wide" onclick="clearLog()" style="background:#fff;color:#d12626;border:1.6px solid #f3c2c2">記録を消す</button>
+  </div>
+</div>
+
+<div class="sheet" id="shareSheet">
+  <div class="grab"></div><button class="close" onclick="closeSheets()">✕</button>
+  <h3>共有する</h3>
+  <div class="act">
+    <button class="wide" onclick="shareRecord()"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M12 15V3m0 0L8 7m4-4l4 4M5 13v6a2 2 0 002 2h10a2 2 0 002-2v-6" stroke-linecap="round" stroke-linejoin="round"/></svg>記録を共有（AirDrop・LINE・メール等）</button>
+    <button onclick="copyRecord()">記録をコピー</button>
+    <button onclick="downloadCSV()">CSVで保存</button>
+    <button onclick="window.print()">紙に印刷</button>
+    <button onclick="openSheet('giveSheet')">点呼君を配る</button>
+  </div>
+  <div class="note">
+    <b>「記録を共有」</b>を押すと、スマホの共有画面が開きます。そこから <b>AirDrop・Bluetooth・LINE・メール</b>など、使える手段を選べます。<br>
+    電波がなくても、<b>AirDrop</b>（iPhone同士）や<b>印刷</b>で渡せます。
+  </div>
+</div>
+
+<div class="sheet" id="giveSheet">
+  <div class="grab"></div><button class="close" onclick="closeSheets()">✕</button>
+  <h3>点呼君を配る</h3>
+  <div id="qr"></div>
+  <div class="act" style="margin-top:12px">
+    <button class="wide" onclick="shareApp()">このアプリを共有する</button>
+    <button onclick="copyLink()">リンクをコピー</button>
+    <button onclick="window.print()">案内を印刷</button>
+  </div>
+  <div class="note">
+    このQRを読むと、相手の端末でも点呼君が開きます。<br>
+    <b>iPhone：</b>Safariで開き、共有ボタン <span class="kbd">⬆︎</span> →「ホーム画面に追加」で、アプリとして使えます（オフラインでも起動）。<br>
+    <b>Android：</b>Chromeのメニュー →「ホーム画面に追加」。
+  </div>
+</div>
+
+<!-- print layout -->
+<div class="printonly">
+  <div class="psheet">
+    <div class="ptitle">屋外活動　点呼・人数確認表</div>
+    <div style="font-size:13px">― 動くたびに数える。合わなければ、止める。―</div>
+    <table>
+      <tr><th style="width:18%">日付</th><td id="p_date"></td><th style="width:18%">班名</th><td id="p_team"></td></tr>
+      <tr><th>活動場所</th><td></td><th>名簿の人数</th><td id="p_exp"></td></tr>
+    </table>
+    <table>
+      <tr><th>場面</th><th>時刻</th><th>点呼者</th><th>予定</th><th>実数</th><th>合致</th><th>対応（不一致なら）</th></tr>
+      <tbody id="p_rows"></tbody>
+    </table>
+    <div class="prule">
+      <b>1.</b> 1人でも合わなければ、全員その場で止めて再点呼。見つかるまで動かない。<br>
+      <b>2.</b> 再点呼でも合わなければ、探しながら同時に通報（119／110）。自分たちだけで探さない。<br>
+      <b>3.</b> 1班の担当は固定。列の最後尾にも必ず大人。
+    </div>
+    <div style="font-size:11px;margin-top:8px">※ 自由に印刷・配布可。点呼君（無料アプリ）より。</div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+  var KEY="tenkokun_v2", count=0;
+  var state={team:"",expected:"",log:[]};
+  try{var s=localStorage.getItem(KEY);if(s)state=JSON.parse(s);}catch(e){}
+  function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
+  var $=function(id){return document.getElementById(id);};
+  var team=$("team"),exp=$("expected");
+  team.value=state.team||""; exp.value=state.expected||"";
+  team.addEventListener("input",function(){state.team=team.value;save();});
+  exp.addEventListener("input",function(){state.expected=exp.value;save();});
+
+  function render(){$("count").textContent=count;}
+  function now(){var d=new Date(),p=function(n){return(n<10?"0":"")+n;};return p(d.getHours())+":"+p(d.getMinutes());}
+  function today(){var d=new Date();return d.getFullYear()+"年"+(d.getMonth()+1)+"月"+d.getDate()+"日";}
+
+  function renderLog(){
+    var L=$("log");L.innerHTML="";
+    if(!state.log.length){var li=document.createElement("li");li.style.cssText="color:#64727f;justify-content:center";li.textContent="まだ記録はありません";L.appendChild(li);return;}
+    state.log.slice().reverse().forEach(function(r){
+      var li=document.createElement("li");
+      li.innerHTML='<span class="tag '+(r.ok?"ok":"ng")+'">'+(r.ok?"一致":"不一致")+'</span><span>'+r.scene+'</span><span class="nums"> '+r.actual+'/'+r.expected+'</span><span class="t">'+r.time+'</span>';
+      L.appendChild(li);
+    });
+  }
+
+  $("plus").addEventListener("click",function(){count++;render();});
+  $("countbox").addEventListener("click",function(){count++;render();});
+  $("minus").addEventListener("click",function(){if(count>0){count--;render();}});
+  $("reset").addEventListener("click",function(){count=0;render();});
+
+  $("confirm").addEventListener("click",function(){
+    var e=parseInt(exp.value,10);
+    if(isNaN(e)){exp.focus();exp.style.borderColor="#d12626";return;}
+    exp.style.borderColor="";
+    var ok=(count===e);
+    state.log.push({scene:$("scene").value,actual:count,expected:e,ok:ok,time:now()});
+    save();renderLog();
+    if(ok){var t=$("toast");t.classList.add("show");setTimeout(function(){t.classList.remove("show");},1700);count=0;render();}
+    else{var diff=count-e;$("diff").textContent=(diff<0?("予定より "+(-diff)+"人 少ない"):("予定より "+diff+"人 多い"))+"（予定"+e+" / 実数"+count+"）";$("overlay").classList.add("show");}
+  });
+  $("again").addEventListener("click",function(){$("overlay").classList.remove("show");count=0;render();});
+
+  // sheets
+  window.openSheet=function(id){$("sheetbg").classList.add("show");$(id).classList.add("show");if(id=="giveSheet")makeQR();};
+  window.closeSheets=function(){$("sheetbg").classList.remove("show");["logSheet","shareSheet","giveSheet"].forEach(function(i){$(i).classList.remove("show");});};
+  window.clearLog=function(){if(confirm("この端末の記録をすべて消しますか？")){state.log=[];save();renderLog();}};
+
+  function recordText(){
+    var head="【点呼君の記録】"+(state.team?(" "+state.team):"")+"\n"+today()+"  名簿:"+(state.expected||"-")+"人\n----";
+    if(!state.log.length)return head+"\n記録なし";
+    var lines=state.log.map(function(r){return r.time+" "+r.scene+" "+(r.ok?"一致":"★不一致★")+" 予定"+r.expected+"/実数"+r.actual;});
+    return head+"\n"+lines.join("\n");
+  }
+  window.shareRecord=function(){
+    var txt=recordText();
+    if(navigator.share){navigator.share({title:"点呼君の記録",text:txt}).catch(function(){});}
+    else{copyRecord();}
+  };
+  window.copyRecord=function(){copy(recordText(),"記録をコピーしました");};
+  window.downloadCSV=async function(){
+    var rows=[["場面","時刻","予定","実数","判定"]].concat(state.log.map(function(r){return [r.scene,r.time,r.expected,r.actual,r.ok?"一致":"不一致"];}));
+    var csv="\ufeff"+rows.map(function(r){return r.join(",");}).join("\n");
+    var fn="点呼記録_"+(state.team||"班")+".csv";
+    var dl=null; try{ if(window.claude&&claude.use) dl=await claude.use("downloads"); }catch(e){}
+    if(dl){ try{ await dl.save({filename:fn,data:csv}); flash("CSVを保存しました"); return; }catch(e){} }
+    try{ var blob=new Blob([csv],{type:"text/csv"});var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=fn;a.click(); }
+    catch(e){ copy(csv,"CSVをコピーしました"); }
+  };
+  window.shareApp=function(){
+    var d={title:"点呼君",text:"屋外活動の人数確認アプリ「点呼君」",url:location.href};
+    if(navigator.share){navigator.share(d).catch(function(){});}else{copyLink();}
+  };
+  window.copyLink=function(){copy(location.href,"リンクをコピーしました");};
+  function copy(t,msg){
+    if(navigator.clipboard){navigator.clipboard.writeText(t).then(function(){flash(msg);},function(){prompt("コピーしてください",t);});}
+    else{prompt("コピーしてください",t);}
+  }
+  function flash(msg){var el=$("toast");el.textContent="✓ "+msg;el.classList.add("show");setTimeout(function(){el.classList.remove("show");el.textContent="✓ 一致しました（記録しました）";},1600);}
+
+  var qrDone=false;
+  function makeQR(){
+    if(qrDone)return;var box=$("qr");box.innerHTML="";
+    try{new QRCode(box,{text:location.href,width:200,height:200,colorDark:"#1b3350",colorLight:"#ffffff"});qrDone=true;}
+    catch(e){box.innerHTML='<div style="font-size:13px;color:#64727f">QRを表示できません。「リンクをコピー」で渡してください。</div>';}
+  }
+
+  // print fill
+  window.addEventListener("beforeprint",function(){
+    $("p_date").textContent=today();$("p_team").textContent=state.team||"";$("p_exp").textContent=(state.expected||"")+" 名";
+    var tb=$("p_rows");tb.innerHTML="";
+    var scenes=["出発前","到着","活動前","活動後","移動前","移動中","宿舎着","",""];
+    scenes.forEach(function(sc){
+      var tr=document.createElement("tr");
+      tr.innerHTML="<td>"+sc+"</td><td></td><td></td><td></td><td></td><td></td><td></td>";
+      tb.appendChild(tr);
+    });
+  });
+
+  render();renderLog();
+
+  // service worker (offline)
+  if("serviceWorker" in navigator){
+    try{navigator.serviceWorker.register("sw.js").catch(function(){});}catch(e){}
+  }
+})();
+</script>
+</body>
+</html>
