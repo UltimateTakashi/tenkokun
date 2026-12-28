@@ -67,6 +67,20 @@ select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);bor
 .chips button{display:flex;align-items:center;justify-content:center;gap:7px;background:#fff;border:1.6px solid var(--line);border-radius:13px;padding:14px;font-size:15px;font-weight:800;color:var(--navy);cursor:pointer;box-shadow:var(--shadow);}
 .chips button svg{width:19px;height:19px;flex:none;}
 .hint{font-size:12px;color:var(--muted);margin:10px 4px 0;text-align:center;line-height:1.6;}
+.modetoggle{display:flex;gap:6px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:5px;margin-top:12px;box-shadow:var(--shadow);}
+.modetoggle button{flex:1;border:none;background:transparent;color:var(--muted);font-size:15px;font-weight:800;padding:12px;border-radius:9px;cursor:pointer;}
+.modetoggle button.on{background:var(--navy);color:#fff;}
+.names{margin-top:12px;}
+.names textarea{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);border-radius:11px;background:#fff;color:var(--ink);font-weight:600;line-height:1.8;resize:vertical;font-family:inherit;box-sizing:border-box;}
+.ncount{text-align:center;font-size:15px;font-weight:800;color:var(--navy);margin:2px 0 12px;}
+.ncount b{font-size:26px;}
+.namelist{display:flex;flex-direction:column;gap:8px;}
+.namerow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1.8px solid var(--line);background:#fff;border-radius:13px;padding:15px 14px;font-size:18px;font-weight:800;color:var(--ink);cursor:pointer;}
+.namerow:active{transform:scale(.99);}
+.namerow .box{width:28px;height:28px;border-radius:8px;border:2px solid var(--line);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:18px;color:#fff;}
+.namerow.on{background:var(--okbg);border-color:var(--ok);}
+.namerow.on .box{background:var(--ok);border-color:var(--ok);}
+.namerow.on .nm{color:var(--ok);}
 /* toast */
 .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(22px + env(safe-area-inset-bottom));
   background:var(--ok);color:#fff;font-weight:800;font-size:16px;padding:14px 24px;border-radius:999px;z-index:60;display:none;box-shadow:0 6px 20px rgba(0,0,0,.2);}
@@ -162,7 +176,12 @@ select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);bor
     </div>
   </div>
 
-  <div class="counter">
+  <div class="modetoggle">
+    <button id="mCount" class="on">数で数える</button>
+    <button id="mNames">名前で確認</button>
+  </div>
+
+  <div class="counter" id="countMode">
     <div class="countbox" id="countbox">
       <div class="n" id="count">0</div>
       <div class="c">いま数えた人数</div>
@@ -176,6 +195,20 @@ select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);bor
     <button class="confirm" id="confirm">数え終わった → 確認する</button>
   </div>
 
+  <div class="names" id="namesMode" style="display:none">
+    <div id="rosterSetup">
+      <div class="lbl">名簿（1行にひとり）</div>
+      <textarea id="rosterInput" rows="7" placeholder="さとう はると&#10;すずき あおい&#10;たなか ゆい&#10;…" style="margin-top:7px"></textarea>
+      <button class="plus" style="font-size:20px;padding:16px" onclick="saveRoster()">この名簿を使う</button>
+    </div>
+    <div id="rosterCheck" style="display:none">
+      <div class="ncount"><b id="nDone">0</b> / <span id="nTotal">0</span> 人 確認済</div>
+      <div class="namelist" id="nameList"></div>
+      <button class="confirm" id="confirmNames">全員そろった → 確認する</button>
+      <div class="mini"><button onclick="uncheckAll()">全部はずす</button><button onclick="editRoster()">名簿を編集</button></div>
+    </div>
+  </div>
+
   <div class="chips">
     <button onclick="openSheet('logSheet')">
       <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><path d="M8 6h12M8 12h12M8 18h12M3 6h.01M3 12h.01M3 18h.01" stroke-linecap="round"/></svg>記録を見る</button>
@@ -187,7 +220,7 @@ select{width:100%;font-size:16px;padding:12px;border:1.5px solid var(--line);bor
       <svg viewBox="0 0 24 24" fill="none" stroke="#1b3350" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3m4 0v4m-7 0h3" stroke-linecap="round"/></svg>配る(QR)</button>
   </div>
 
-  <div class="hint">
+  <div class="hint" id="hint">
     子どもに触れるたびに「＋1人」。全員数えたら「確認する」。<br>
     合わなければ画面が赤くなります。
   </div>
@@ -2585,6 +2618,9 @@ var qrcode = function() {
   var KEY="tenkokun_v2", count=0;
   var state={team:"",expected:"",log:[]};
   try{var s=localStorage.getItem(KEY);if(s)state=JSON.parse(s);}catch(e){}
+  if(!Array.isArray(state.roster))state.roster=[];
+  if(state.mode!=="names")state.mode="count";
+  var present={};
   function save(){try{localStorage.setItem(KEY,JSON.stringify(state));}catch(e){}}
   var $=function(id){return document.getElementById(id);};
   var team=$("team"),exp=$("expected");
@@ -2621,7 +2657,55 @@ var qrcode = function() {
     if(ok){var t=$("toast");t.classList.add("show");setTimeout(function(){t.classList.remove("show");},1700);count=0;render();}
     else{var diff=count-e;$("diff").textContent=(diff<0?("予定より "+(-diff)+"人 少ない"):("予定より "+diff+"人 多い"))+"（予定"+e+" / 実数"+count+"）";$("overlay").classList.add("show");}
   });
-  $("again").addEventListener("click",function(){$("overlay").classList.remove("show");count=0;render();});
+  $("again").addEventListener("click",function(){$("overlay").classList.remove("show");count=0;render();present={};renderRoster();});
+
+  // ---- name roll-call mode ----
+  function escapeHtml(s){return s.replace(/[&<>\"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'\"':"&quot;"}[c];});}
+  function countPresent(){var n=0;state.roster.forEach(function(_,i){if(present[i])n++;});return n;}
+  function applyMode(){
+    var names=(state.mode==="names");
+    $("countMode").style.display=names?"none":"";
+    $("namesMode").style.display=names?"":"none";
+    $("mCount").classList.toggle("on",!names);
+    $("mNames").classList.toggle("on",names);
+    $("hint").innerHTML=names
+      ? 'ひとりずつ名前をタップして確認。全員そろったら「確認する」。<br>いない子がいれば、名前で表示されます。'
+      : '子どもに触れるたびに「＋1人」。全員数えたら「確認する」。<br>合わなければ画面が赤くなります。';
+  }
+  function setMode(m){state.mode=m;save();present={};applyMode();renderRoster();}
+  $("mCount").addEventListener("click",function(){setMode("count");});
+  $("mNames").addEventListener("click",function(){setMode("names");});
+  function renderRoster(){
+    var has=state.roster.length>0;
+    $("rosterSetup").style.display=has?"none":"";
+    $("rosterCheck").style.display=has?"":"none";
+    if(!has)return;
+    var list=$("nameList");list.innerHTML="";
+    state.roster.forEach(function(nm,i){
+      var b=document.createElement("button");
+      b.className="namerow"+(present[i]?" on":"");
+      b.innerHTML='<span class="box">'+(present[i]?"✓":"")+'</span><span class="nm">'+escapeHtml(nm)+'</span>';
+      b.addEventListener("click",function(){present[i]=!present[i];renderRoster();});
+      list.appendChild(b);
+    });
+    $("nDone").textContent=countPresent();$("nTotal").textContent=state.roster.length;
+  }
+  window.saveRoster=function(){
+    var raw=$("rosterInput").value.split("\n").map(function(x){return x.trim();}).filter(function(x){return x;});
+    if(!raw.length){$("rosterInput").style.borderColor="#d12626";return;}
+    $("rosterInput").style.borderColor="";
+    state.roster=raw;save();present={};renderRoster();
+  };
+  window.editRoster=function(){$("rosterInput").value=state.roster.join("\n");state.roster=[];save();renderRoster();};
+  window.uncheckAll=function(){present={};renderRoster();};
+  $("confirmNames").addEventListener("click",function(){
+    var total=state.roster.length;if(!total)return;
+    var done=countPresent();var ok=(done===total);
+    state.log.push({scene:$("scene").value,actual:done,expected:total,ok:ok,time:now()});
+    save();renderLog();
+    if(ok){var t=$("toast");t.textContent="✓ 全員そろいました（記録しました）";t.classList.add("show");setTimeout(function(){t.classList.remove("show");},1700);present={};renderRoster();}
+    else{var miss=[];state.roster.forEach(function(nm,i){if(!present[i])miss.push(nm);});$("diff").textContent="まだ確認できていない："+miss.join("、")+"（確認 "+done+"／"+total+"）";$("overlay").classList.add("show");}
+  });
 
   // sheets
   window.openSheet=function(id){$("sheetbg").classList.add("show");$(id).classList.add("show");if(id=="giveSheet")makeQR();};
@@ -2685,7 +2769,7 @@ var qrcode = function() {
     });
   });
 
-  render();renderLog();makeQR();
+  render();renderLog();makeQR();renderRoster();applyMode();
 
   // service worker (offline)
   if("serviceWorker" in navigator){
